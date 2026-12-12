@@ -61,7 +61,7 @@ fun ProjectsHome(pvm: ProjectsVM, ops: OpsVM, onNew: () -> Unit) {
                     }
                     Switch(checked = ops.alerts, onCheckedChange = { on ->
                         if (on && Build.VERSION.SDK_INT >= 33) perm.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        ops.setAlerts(on)
+                        ops.enableAlerts(on)
                     })
                 }
             }
@@ -92,7 +92,7 @@ fun ProjectsHome(pvm: ProjectsVM, ops: OpsVM, onNew: () -> Unit) {
     if (t != null) {
         val list = ops.candidates.orEmpty()
         AlertDialog(
-            onDismissRequest = { ops.close() },
+            onDismissRequest = { ops.closeRollback() },
             title = { Text("Roll back ${t.name}") },
             text = {
                 if (ops.loading && list.isEmpty()) {
@@ -113,7 +113,7 @@ fun ProjectsHome(pvm: ProjectsVM, ops: OpsVM, onNew: () -> Unit) {
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { ops.close() }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { ops.closeRollback() }) { Text("Cancel") } }
         )
     }
     val c = confirm

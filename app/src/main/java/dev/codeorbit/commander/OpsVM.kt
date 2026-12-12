@@ -24,11 +24,12 @@ class OpsVM(app: Application) : AndroidViewModel(app) {
 
     init { if (alerts) Watch.schedule(app) }
 
-    fun setAlerts(on: Boolean) {
+    // Not named setAlerts: that would clash with the generated setter of the alerts property.
+    fun enableAlerts(on: Boolean) {
         alerts = on
         prefs.edit().putBoolean("alerts", on).apply()
-        val app = getApplication<Application>()
-        if (on) Watch.schedule(app) else Watch.cancel(app)
+        val ctx = getApplication<Application>()
+        if (on) Watch.schedule(ctx) else Watch.cancel(ctx)
     }
 
     fun openRollback(p: LinkedProject) {
@@ -41,13 +42,13 @@ class OpsVM(app: Application) : AndroidViewModel(app) {
                     .filter { it.state == "READY" }
             } catch (e: Exception) {
                 note = "Could not load deployments: ${e.message?.take(80)}"
-                close()
+                closeRollback()
             }
             loading = false
         }
     }
 
-    fun close() {
+    fun closeRollback() {
         target = null
         candidates = null
     }
@@ -59,7 +60,7 @@ class OpsVM(app: Application) : AndroidViewModel(app) {
             try {
                 vercel.promote(p.vercelId, d.uid)
                 note = "Rolled back ${p.name} to ${d.uid.take(8)}"
-                close()
+                closeRollback()
             } catch (e: Exception) {
                 note = "Rollback failed: ${e.message?.take(80)}"
             }
