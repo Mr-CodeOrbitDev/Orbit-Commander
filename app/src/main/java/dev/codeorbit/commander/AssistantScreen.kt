@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
 private val QUICK = listOf(
@@ -18,28 +17,19 @@ private val QUICK = listOf(
 )
 
 @Composable
-fun AssistantScreen(pvm: ProjectsVM, ai: AiVM) {
-    var key by remember { mutableStateOf("") }
+fun AssistantScreen(vm: AppVM, pvm: ProjectsVM, ai: AiVM) {
     var input by remember { mutableStateOf("") }
     val state = rememberLazyListState()
     LaunchedEffect(ai.chat.size) {
         if (ai.chat.isNotEmpty()) state.animateScrollToItem(ai.chat.size - 1)
     }
 
-    if (!ai.hasKey) {
+    if (!vm.aiConfigured) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Head("Assistant", "Explains build errors and writes SQL or .env templates. Uses your own Anthropic API key.")
+            Head("Assistant", "Explains build errors and writes SQL or .env templates.")
             Panel {
-                OutlinedTextField(
-                    key, { key = it }, Modifier.fillMaxWidth(),
-                    label = { Text("Anthropic API key") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation()
-                )
-                Button(onClick = { ai.saveKey(key); key = "" }, enabled = key.length >= 20) { Text("Save key") }
-                Text(
-                    "The key is stored encrypted on this device. Your messages and your project names are sent to Anthropic's API; tokens and env values are not.",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Text("Add ANTHROPIC_API_KEY to your backend's environment variables, redeploy it, then open Settings, Backend and tap Check again. The key stays on the server.", style = MaterialTheme.typography.bodyMedium)
+                Text("Your messages and project names are sent to Anthropic's API; tokens and env values are not.", style = MaterialTheme.typography.bodySmall)
             }
         }
         return

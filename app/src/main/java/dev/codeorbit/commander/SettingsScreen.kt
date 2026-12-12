@@ -31,14 +31,14 @@ fun ServicesScreen(vm: AppVM, open: () -> Unit) {
 }
 
 @Composable
-fun SettingsScreen(vm: AppVM, ai: AiVM) {
+fun SettingsScreen(vm: AppVM) {
     var tab by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        Tabs(listOf("Accounts", "Security", "Activity"), tab) { tab = it }
+        Tabs(listOf("Backend", "Security", "Activity"), tab) { tab = it }
         Box(Modifier.weight(1f)) {
             when (tab) {
-                0 -> ConnectScreen(vm)
-                1 -> SecurityPanel(ai)
+                0 -> BackendScreen(vm)
+                1 -> SecurityPanel()
                 else -> ActivityLog()
             }
         }
@@ -46,11 +46,11 @@ fun SettingsScreen(vm: AppVM, ai: AiVM) {
 }
 
 @Composable
-private fun SecurityPanel(ai: AiVM) {
+private fun SecurityPanel() {
     val ctx = LocalContext.current
     var note by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Head("Security", "Protect the tokens and production services in this app") }
+        item { Head("Security", "Protect the Commander key and your production services") }
         item {
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -74,18 +74,10 @@ private fun SecurityPanel(ai: AiVM) {
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Read-only mode", fontWeight = FontWeight.Bold)
-                        Text("Blocks every change: deploys, env vars, rollback and secrets. SQL that only reads still works.", style = MaterialTheme.typography.bodySmall)
+                        Text("Read-only mode (this phone)", fontWeight = FontWeight.Bold)
+                        Text("Blocks every change from this app: deploys, env vars, rollback and secrets. SQL that only reads still works. The server has its own READ_ONLY switch.", style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = Guard.readOnly, onCheckedChange = { Guard.enableReadOnly(it) })
-                }
-            }
-        }
-        if (ai.hasKey) {
-            item {
-                Panel {
-                    Text("Anthropic API key", fontWeight = FontWeight.Bold)
-                    OutlinedButton(onClick = { ai.removeKey() }) { Text("Remove key") }
                 }
             }
         }
@@ -95,7 +87,7 @@ private fun SecurityPanel(ai: AiVM) {
 @Composable
 private fun ActivityLog() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Head("Activity", "Every change this app sends to Vercel, Supabase or GitHub") }
+        item { Head("Activity", "Every change this app sends through your backend") }
         item { OutlinedButton(onClick = { Guard.clearLog() }, enabled = Guard.audit.isNotEmpty()) { Text("Clear log") } }
         if (Guard.audit.isEmpty()) item { Text("Nothing yet.", style = MaterialTheme.typography.bodySmall) }
         items(Guard.audit) { line -> Text(line, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }

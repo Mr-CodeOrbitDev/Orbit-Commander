@@ -46,7 +46,8 @@ fun CommanderRoot(vm: AppVM, pvm: ProjectsVM, ops: OpsVM, env: EnvVM, ai: AiVM) 
 
 @Composable
 private fun MainShell(vm: AppVM, pvm: ProjectsVM, ops: OpsVM, env: EnvVM, ai: AiVM, openWizard: () -> Unit) {
-    var tab by remember { mutableIntStateOf(0) }
+    // Without a backend nothing works, so start on Settings until one is saved.
+    var tab by remember { mutableIntStateOf(if (vm.hasBackend) 0 else 4) }
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(vm.msg) { vm.msg?.let { snack.showSnackbar(it); vm.msg = null } }
     LaunchedEffect(ops.note) { ops.note?.let { snack.showSnackbar(it); ops.note = null } }
@@ -72,8 +73,8 @@ private fun MainShell(vm: AppVM, pvm: ProjectsVM, ops: OpsVM, env: EnvVM, ai: Ai
                     0 -> ProjectsHome(pvm, ops, openWizard)
                     1 -> ServicesScreen(vm) { tab = 4 }
                     2 -> EnvManagerScreen(vm, env)
-                    3 -> AssistantScreen(pvm, ai)
-                    else -> SettingsScreen(vm, ai)
+                    3 -> AssistantScreen(vm, pvm, ai)
+                    else -> SettingsScreen(vm)
                 }
             }
         }

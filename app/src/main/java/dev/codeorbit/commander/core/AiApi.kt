@@ -1,13 +1,8 @@
 package dev.codeorbit.commander.core
 
 import com.google.gson.annotations.SerializedName
-import okhttp3.Interceptor
-import okhttp3.OkHttpClient
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.POST
-import java.util.concurrent.TimeUnit
 
 const val AI_MODEL = "claude-sonnet-5-5"
 
@@ -25,14 +20,6 @@ interface AnthropicApi {
     @POST("v1/messages") suspend fun send(@Body body: AReq): AResp
 }
 
-fun buildAiApi(store: SecureTokenStore): AnthropicApi {
-    val http = OkHttpClient.Builder()
-        .readTimeout(60, TimeUnit.SECONDS)
-        .addInterceptor(Interceptor { chain ->
-            val b = chain.request().newBuilder().header("anthropic-version", "2023-06-01")
-            store.secret("anthropic")?.let { b.header("x-api-key", it) }
-            chain.proceed(b.build())
-        }).build()
-    return Retrofit.Builder().baseUrl("https://api.anthropic.com/").client(http)
-        .addConverterFactory(GsonConverterFactory.create()).build().create(AnthropicApi::class.java)
-}
+/** The Anthropic key lives on the backend; the phone only talks to the backend. */
+fun buildAiApi(store: SecureTokenStore): AnthropicApi =
+    Backend.create(store, "anthropic", AnthropicApi::class.java, 60)

@@ -14,23 +14,10 @@ private const val SYSTEM = "You help a developer manage Vercel, Supabase and Git
     "You cannot run actions yourself; suggest steps the user can take in the app.\n\nLinked projects:\n"
 
 class AiVM(app: Application) : AndroidViewModel(app) {
-    private val store = SecureTokenStore(app)
-    private val api = buildAiApi(store)
+    private val api = buildAiApi(SecureTokenStore(app))
 
-    var hasKey by mutableStateOf(store.secret("anthropic") != null)
     var chat by mutableStateOf(listOf<AMsg>())
     var thinking by mutableStateOf(false)
-
-    fun saveKey(k: String) {
-        store.putSecret("anthropic", k.trim())
-        hasKey = true
-    }
-
-    fun removeKey() {
-        store.clearSecret("anthropic")
-        hasKey = false
-        chat = emptyList()
-    }
 
     fun clearChat() {
         chat = emptyList()
