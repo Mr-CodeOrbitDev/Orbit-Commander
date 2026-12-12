@@ -27,7 +27,7 @@ private fun TabIcon(i: Int) {
 }
 
 @Composable
-fun CommanderRoot(vm: AppVM, pvm: ProjectsVM) {
+fun CommanderRoot(vm: AppVM, pvm: ProjectsVM, ops: OpsVM) {
     var wizard by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize()) {
         AnimatedContent(
@@ -38,17 +38,18 @@ fun CommanderRoot(vm: AppVM, pvm: ProjectsVM) {
             if (w) {
                 WizardScreen(pvm, vm) { wizard = false }
             } else {
-                MainShell(vm, pvm) { pvm.resetWizard(); wizard = true }
+                MainShell(vm, pvm, ops) { pvm.resetWizard(); wizard = true }
             }
         }
     }
 }
 
 @Composable
-private fun MainShell(vm: AppVM, pvm: ProjectsVM, openWizard: () -> Unit) {
+private fun MainShell(vm: AppVM, pvm: ProjectsVM, ops: OpsVM, openWizard: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(vm.msg) { vm.msg?.let { snack.showSnackbar(it); vm.msg = null } }
+    LaunchedEffect(ops.note) { ops.note?.let { snack.showSnackbar(it); ops.note = null } }
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
@@ -68,7 +69,7 @@ private fun MainShell(vm: AppVM, pvm: ProjectsVM, openWizard: () -> Unit) {
                 label = "tab"
             ) { t ->
                 when (t) {
-                    0 -> ProjectsScreen(pvm, openWizard)
+                    0 -> ProjectsHome(pvm, ops, openWizard)
                     1 -> ConnectScreen(vm)
                     2 -> VercelScreen(vm) { tab = 1 }
                     3 -> SupabaseScreen(vm) { tab = 1 }

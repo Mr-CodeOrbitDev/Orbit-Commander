@@ -12,7 +12,8 @@ class MainActivity : ComponentActivity() {
             CommanderTheme {
                 val vm: AppVM = viewModel()
                 val pvm: ProjectsVM = viewModel()
-                CommanderRoot(vm, pvm)
+                val ops: OpsVM = viewModel()
+                CommanderRoot(vm, pvm, ops)
             }
         }
     }
