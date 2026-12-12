@@ -15,8 +15,14 @@ import kotlinx.coroutines.launch
 class AppVM(app: Application) : AndroidViewModel(app) {
     private val store = SecureTokenStore(app)
     private val api = Api(store)
+    private val backend = Backend.statusApi(store)
 
-    var connected by mutableStateOf(Service.values().filter { store.get(it) != null }.toSet())
+    var backendUrl by mutableStateOf(store.backendUrl().orEmpty())
+    var hasBackend by mutableStateOf(store.appKey() != null)
+    var backendNote by mutableStateOf<String?>(null)
+    var serverReadOnly by mutableStateOf(false)
+    var aiConfigured by mutableStateOf(false)
+    var connected by mutableStateOf(setOf<Service>())
     var busy by mutableStateOf<String?>(null)
     var msg by mutableStateOf<String?>(null)
 
@@ -36,9 +42,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     var gRuns by mutableStateOf(listOf<GRun>())
     var gSecrets by mutableStateOf(listOf<GSecret>())
 
-    var syncOut by mutableStateOf(listOf<Pair<Service, String>>())
-
-    init { connected.forEach { load(it) } }
+    init { if (hasBackend) refreshBackend() }
 
     private fun <T> go(label: String, block: suspend () -> T, fail: () -> Unit = {}, ok: (T) -> Unit = {}) {
         viewModelScope.launch {
@@ -54,24 +58,39 @@ class AppVM(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun connect(s: Service, token: String) {
-        store.put(s, token.trim())
-        go(s.label, {
-            when (s) {
-                Service.VERCEL -> api.vercel.user()
-                Service.SUPABASE -> api.supabase.projects()
-                Service.GITHUB -> api.github.user()
-            }
-        }, fail = { store.clear(s) }) {
-            connected = connected + s
-            msg = "${s.label} connected"
-            load(s)
+    // Backend connection
+    fun saveBackend(url: String, key: String) {
+        store.saveBackend(url, key)
+        backendUrl = store.backendUrl().orEmpty()
+        hasBackend = true
+        refreshBackend()
+    }
+
+    fun refreshBackend() {
+        go("Backend", { backend.status() }, fail = { backendNote = "Could not reach the backend. Check the address and the key." }) { s ->
+            connected = setOfNotNull(
+                Service.VERCEL.takeIf { s.vercel },
+                Service.SUPABASE.takeIf { s.supabase },
+                Service.GITHUB.takeIf { s.github }
+            )
+            aiConfigured = s.anthropic
+            serverReadOnly = s.readOnly
+            backendNote = null
+            connected.forEach { load(it) }
         }
     }
 
-    fun disconnect(s: Service) {
-        store.clear(s)
-        connected = connected - s
+    fun clearBackend() {
+        store.clearBackend()
+        hasBackend = false
+        backendUrl = ""
+        backendNote = null
+        serverReadOnly = false
+        aiConfigured = false
+        connected = emptySet()
+        vProjects = emptyList(); vDeps = emptyList(); vEnvs = emptyList()
+        sProjects = emptyList(); sTables = emptyList(); sKeys = emptyList(); sqlOut = ""
+        gRepos = emptyList(); gRuns = emptyList(); gSecrets = emptyList()
     }
 
     private fun load(s: Service) = when (s) {
@@ -133,33 +152,5 @@ class AppVM(app: Application) : AndroidViewModel(app) {
         val (o, r) = repo.fullName.split("/")
         go("Actions", { api.github.runs(o, r).runs.orEmpty() }) { gRuns = it }
         go("Secrets", { api.github.secrets(o, r).secrets.orEmpty() }) { gSecrets = it }
-    }
-
-    // Env sync
-    fun sync(key: String, value: String, targets: Set<Service>) {
-        viewModelScope.launch {
-            busy = "sync"
-            val out = mutableListOf<Pair<Service, String>>()
-            for (t in targets) {
-                out += try {
-                    when (t) {
-                        Service.VERCEL -> {
-                            val p = vProjects.getOrNull(vSel) ?: error("Select a Vercel project")
-                            api.vercel.setEnv(p.id, body = VEnvBody(key, value))
-                        }
-                        Service.SUPABASE -> {
-                            val p = sProjects.getOrNull(sSel) ?: error("Select a Supabase project")
-                            api.supabase.secrets(p.id, listOf(SSecret(key, value)))
-                        }
-                        Service.GITHUB -> error("GitHub secrets sync is coming next")
-                    }
-                    t to "Synced"
-                } catch (e: Exception) {
-                    t to "Failed: ${e.message?.take(80)}"
-                }
-            }
-            syncOut = out
-            busy = null
-        }
     }
 }

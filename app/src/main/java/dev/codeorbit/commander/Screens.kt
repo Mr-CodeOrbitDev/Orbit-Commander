@@ -6,9 +6,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,7 +18,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.codeorbit.commander.core.*
 
@@ -111,97 +107,13 @@ fun Gate(s: Service, open: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Logo(s, 48)
         Spacer(Modifier.height(12.dp))
-        Text("Connect ${s.label} first", style = MaterialTheme.typography.titleMedium)
+        Text("${s.label} is not set up on your backend", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
-        Button(onClick = open) { Text("Open Connect") }
+        Button(onClick = open) { Text("Open Backend settings") }
     }
 }
 
-// ---------- root ----------
-
-private val NAV = listOf("Connect", "Vercel", "Supabase", "GitHub", "Env sync")
-
-@Composable
-private fun NavIcon(i: Int) {
-    when (i) {
-        0 -> Icon(Icons.Default.Lock, null)
-        1 -> Logo(Service.VERCEL, 22)
-        2 -> Logo(Service.SUPABASE, 22)
-        3 -> Logo(Service.GITHUB, 22)
-        else -> Icon(Icons.Default.Refresh, null)
-    }
-}
-
-@Composable
-fun Root(vm: AppVM) {
-    var tab by remember { mutableIntStateOf(0) }
-    val snack = remember { SnackbarHostState() }
-    LaunchedEffect(vm.msg) { vm.msg?.let { snack.showSnackbar(it); vm.msg = null } }
-    Scaffold(
-        snackbarHost = { SnackbarHost(snack) },
-        bottomBar = {
-            NavigationBar {
-                NAV.forEachIndexed { i, n ->
-                    NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { NavIcon(i) }, label = { Text(n, maxLines = 1) })
-                }
-            }
-        }
-    ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
-            AnimatedVisibility(vm.busy != null) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            AnimatedContent(
-                targetState = tab,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                transitionSpec = { (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 14 }) togetherWith fadeOut(tween(120)) },
-                label = "tab"
-            ) { t ->
-                when (t) {
-                    0 -> ConnectScreen(vm)
-                    1 -> VercelScreen(vm) { tab = 0 }
-                    2 -> SupabaseScreen(vm) { tab = 0 }
-                    3 -> GitHubScreen(vm) { tab = 0 }
-                    else -> EnvScreen(vm)
-                }
-            }
-        }
-    }
-}
-
-// ---------- screens ----------
-
-@Composable
-fun ConnectScreen(vm: AppVM) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Head("Connections", "Tokens are validated, then stored with AES-256 encryption on this device.") }
-        items(Service.values().toList()) { s ->
-            var tok by remember { mutableStateOf("") }
-            val on = s in vm.connected
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Logo(s, 28)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(s.label, fontWeight = FontWeight.Bold)
-                        Text(if (on) "Connected" else s.hint, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (on) Dot(Green, pulse = true)
-                }
-                if (on) {
-                    OutlinedButton(onClick = { vm.disconnect(s) }) { Text("Disconnect") }
-                } else {
-                    OutlinedTextField(
-                        tok, { tok = it }, Modifier.fillMaxWidth(),
-                        label = { Text("Access token") }, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation()
-                    )
-                    Button(onClick = { vm.connect(s, tok) }, enabled = tok.length >= 8 && vm.busy == null) {
-                        Text(if (vm.busy == s.label) "Validating..." else "Validate and connect")
-                    }
-                }
-            }
-        }
-    }
-}
+// ---------- service screens ----------
 
 @Composable
 fun VercelScreen(vm: AppVM, open: () -> Unit) {
@@ -271,7 +183,7 @@ fun SupabaseScreen(vm: AppVM, open: () -> Unit) {
                             TextButton(onClick = { show = !show }) { Text(if (show) "Hide" else "Reveal") }
                             TextButton(onClick = { clip.setText(AnnotatedString(k.apiKey.orEmpty())) }) { Text("Copy") }
                         }
-                        Text(if (show) k.apiKey.orEmpty() else "••••••••••••", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                        Text(if (show) k.apiKey.orEmpty() else "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -312,60 +224,6 @@ fun GitHubScreen(vm: AppVM, open: () -> Unit) {
                     }
                 }
                 else -> items(vm.gSecrets) { s -> Panel { Text(s.name, fontFamily = FontFamily.Monospace) } }
-            }
-        }
-    }
-}
-
-@Composable
-fun EnvScreen(vm: AppVM) {
-    var k by remember { mutableStateOf("") }
-    var v by remember { mutableStateOf("") }
-    val sel = remember { mutableStateMapOf(Service.VERCEL to true, Service.SUPABASE to true) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Head("Env sync", "Enter a value once and push it to the selected services") }
-        item {
-            Panel {
-                OutlinedTextField(k, { k = it.uppercase() }, Modifier.fillMaxWidth(), label = { Text("Variable name") }, singleLine = true)
-                OutlinedTextField(
-                    v, { v = it }, Modifier.fillMaxWidth(), label = { Text("Value") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation()
-                )
-            }
-        }
-        items(Service.values().toList()) { s ->
-            val ready = s in vm.connected && s != Service.GITHUB
-            val note = when (s) {
-                Service.VERCEL -> "Project: ${vm.vProjects.getOrNull(vm.vSel)?.name ?: "none"} (all environments)"
-                Service.SUPABASE -> "Project: ${vm.sProjects.getOrNull(vm.sSel)?.name ?: "none"} (secrets)"
-                Service.GITHUB -> "Coming next (needs libsodium)"
-            }
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Logo(s, 24)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(s.label, fontWeight = FontWeight.Bold)
-                        Text(if (s in vm.connected || s == Service.GITHUB) note else "Not connected", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Switch(checked = ready && sel[s] == true, onCheckedChange = { sel[s] = it }, enabled = ready)
-                }
-            }
-        }
-        item {
-            Button(
-                onClick = { vm.sync(k, v, sel.filter { it.value }.keys.filter { it in vm.connected && it != Service.GITHUB }.toSet()) },
-                enabled = k.isNotBlank() && v.isNotBlank() && vm.busy == null,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (vm.busy == "sync") "Syncing..." else "Sync to selected") }
-        }
-        items(vm.syncOut) { (s, r) ->
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Logo(s, 20)
-                    Spacer(Modifier.width(10.dp))
-                    Text(r, color = if (r == "Synced") Green else Red)
-                }
             }
         }
     }

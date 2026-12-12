@@ -1,0 +1,95 @@
+package dev.codeorbit.commander
+
+import androidx.biometric.BiometricManager
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import dev.codeorbit.commander.core.Guard
+
+private val AUTH = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+
+@Composable
+fun ServicesScreen(vm: AppVM, open: () -> Unit) {
+    var tab by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        Tabs(listOf("Vercel", "Supabase", "GitHub"), tab) { tab = it }
+        Box(Modifier.weight(1f)) {
+            when (tab) {
+                0 -> VercelScreen(vm, open)
+                1 -> SupabaseScreen(vm, open)
+                else -> GitHubScreen(vm, open)
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(vm: AppVM) {
+    var tab by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        Tabs(listOf("Backend", "Security", "Activity"), tab) { tab = it }
+        Box(Modifier.weight(1f)) {
+            when (tab) {
+                0 -> BackendScreen(vm)
+                1 -> SecurityPanel()
+                else -> ActivityLog()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecurityPanel() {
+    val ctx = LocalContext.current
+    var note by remember { mutableStateOf<String?>(null) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Head("Security", "Protect the Commander key and your production services") }
+        item {
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("App lock", fontWeight = FontWeight.Bold)
+                        Text("Ask for fingerprint, face or screen lock every time the app opens.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = Guard.lockEnabled, onCheckedChange = { on ->
+                        if (on && BiometricManager.from(ctx).canAuthenticate(AUTH) != BiometricManager.BIOMETRIC_SUCCESS) {
+                            note = "Set up a screen lock or fingerprint in system settings first."
+                        } else {
+                            note = null
+                            Guard.enableLock(on)
+                        }
+                    })
+                }
+                note?.let { Text(it, color = Red, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+        item {
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Read-only mode (this phone)", fontWeight = FontWeight.Bold)
+                        Text("Blocks every change from this app: deploys, env vars, rollback and secrets. SQL that only reads still works. The server has its own READ_ONLY switch.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = Guard.readOnly, onCheckedChange = { Guard.enableReadOnly(it) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityLog() {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Head("Activity", "Every change this app sends through your backend") }
+        item { OutlinedButton(onClick = { Guard.clearLog() }, enabled = Guard.audit.isNotEmpty()) { Text("Clear log") } }
+        if (Guard.audit.isEmpty()) item { Text("Nothing yet.", style = MaterialTheme.typography.bodySmall) }
+        items(Guard.audit) { line -> Text(line, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
+    }
+}

@@ -2,10 +2,6 @@ package dev.codeorbit.commander.core
 
 import com.google.gson.JsonElement
 import com.google.gson.annotations.SerializedName
-import okhttp3.Interceptor
-import okhttp3.OkHttpClient
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -71,22 +67,8 @@ interface GitHubApi {
     @GET("repos/{o}/{r}/actions/secrets") suspend fun secrets(@Path("o") o: String, @Path("r") r: String): GSecrets
 }
 
-class Api(private val store: SecureTokenStore) {
-    private fun <T> make(base: String, svc: Service, type: Class<T>, extra: Map<String, String> = emptyMap()): T {
-        val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
-            val b = chain.request().newBuilder()
-            store.get(svc)?.let { b.header("Authorization", "Bearer $it") }
-            extra.forEach { (k, v) -> b.header(k, v) }
-            chain.proceed(b.build())
-        }).build()
-        return Retrofit.Builder().baseUrl(base).client(http)
-            .addConverterFactory(GsonConverterFactory.create()).build().create(type)
-    }
-
-    val vercel: VercelApi = make("https://api.vercel.com/", Service.VERCEL, VercelApi::class.java)
-    val supabase: SupabaseApi = make("https://api.supabase.com/", Service.SUPABASE, SupabaseApi::class.java)
-    val github: GitHubApi = make(
-        "https://api.github.com/", Service.GITHUB, GitHubApi::class.java,
-        mapOf("Accept" to "application/vnd.github+json", "X-GitHub-Api-Version" to "2022-11-28")
-    )
+class Api(store: SecureTokenStore) {
+    val vercel: VercelApi = Backend.create(store, "vercel", VercelApi::class.java)
+    val supabase: SupabaseApi = Backend.create(store, "supabase", SupabaseApi::class.java)
+    val github: GitHubApi = Backend.create(store, "github", GitHubApi::class.java)
 }
