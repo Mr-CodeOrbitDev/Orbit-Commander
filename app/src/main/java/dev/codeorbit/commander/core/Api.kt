@@ -73,12 +73,14 @@ interface GitHubApi {
 
 class Api(private val store: SecureTokenStore) {
     private fun <T> make(base: String, svc: Service, type: Class<T>, extra: Map<String, String> = emptyMap()): T {
-        val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
-            val b = chain.request().newBuilder()
-            store.get(svc)?.let { b.header("Authorization", "Bearer $it") }
-            extra.forEach { (k, v) -> b.header(k, v) }
-            chain.proceed(b.build())
-        }).build()
+        val http = OkHttpClient.Builder()
+            .addInterceptor(Guard.interceptor)
+            .addInterceptor(Interceptor { chain ->
+                val b = chain.request().newBuilder()
+                store.get(svc)?.let { b.header("Authorization", "Bearer $it") }
+                extra.forEach { (k, v) -> b.header(k, v) }
+                chain.proceed(b.build())
+            }).build()
         return Retrofit.Builder().baseUrl(base).client(http)
             .addConverterFactory(GsonConverterFactory.create()).build().create(type)
     }

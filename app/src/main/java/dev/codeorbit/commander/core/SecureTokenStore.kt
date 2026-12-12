@@ -23,4 +23,9 @@ class SecureTokenStore(ctx: Context) {
     fun get(s: Service): String? = prefs.getString(s.name, null)
     fun put(s: Service, token: String) = prefs.edit().putString(s.name, token).apply()
     fun clear(s: Service) = prefs.edit().remove(s.name).apply()
+
+    /** Other secrets, such as the Anthropic API key. */
+    fun secret(name: String): String? = prefs.getString("secret:$name", null)
+    fun putSecret(name: String, value: String) = prefs.edit().putString("secret:$name", value).apply()
+    fun clearSecret(name: String) = prefs.edit().remove("secret:$name").apply()
 }
