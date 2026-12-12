@@ -1,0 +1,81 @@
+package dev.codeorbit.commander
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import dev.codeorbit.commander.core.Service
+
+private val TABS = listOf("Projects", "Connect", "Vercel", "Supabase", "GitHub", "Env")
+
+@Composable
+private fun TabIcon(i: Int) {
+    when (i) {
+        0 -> Icon(Icons.Default.Home, null)
+        1 -> Icon(Icons.Default.Lock, null)
+        2 -> Logo(Service.VERCEL, 22)
+        3 -> Logo(Service.SUPABASE, 22)
+        4 -> Logo(Service.GITHUB, 22)
+        else -> Icon(Icons.Default.Refresh, null)
+    }
+}
+
+@Composable
+fun CommanderRoot(vm: AppVM, pvm: ProjectsVM) {
+    var wizard by remember { mutableStateOf(false) }
+    Surface(Modifier.fillMaxSize()) {
+        AnimatedContent(
+            targetState = wizard,
+            transitionSpec = { (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 } + fadeOut()) },
+            label = "wizard"
+        ) { w ->
+            if (w) {
+                WizardScreen(pvm, vm) { wizard = false }
+            } else {
+                MainShell(vm, pvm) { pvm.resetWizard(); wizard = true }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainShell(vm: AppVM, pvm: ProjectsVM, openWizard: () -> Unit) {
+    var tab by remember { mutableIntStateOf(0) }
+    val snack = remember { SnackbarHostState() }
+    LaunchedEffect(vm.msg) { vm.msg?.let { snack.showSnackbar(it); vm.msg = null } }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snack) },
+        bottomBar = {
+            NavigationBar {
+                TABS.forEachIndexed { i, n ->
+                    NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { TabIcon(i) }, label = { Text(n, maxLines = 1) })
+                }
+            }
+        }
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            AnimatedVisibility(vm.busy != null) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            AnimatedContent(
+                targetState = tab,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = { (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 14 }) togetherWith fadeOut(tween(120)) },
+                label = "tab"
+            ) { t ->
+                when (t) {
+                    0 -> ProjectsScreen(pvm, openWizard)
+                    1 -> ConnectScreen(vm)
+                    2 -> VercelScreen(vm) { tab = 1 }
+                    3 -> SupabaseScreen(vm) { tab = 1 }
+                    4 -> GitHubScreen(vm) { tab = 1 }
+                    else -> EnvScreen(vm)
+                }
+            }
+        }
+    }
+}
